@@ -26,7 +26,7 @@
 #include "freertos/semphr.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
-#if CONFIG_IDF_TARGET_ESP32P4 && USB_MIDI_DEVICE_P4_PHY_SWAP
+#if CONFIG_IDF_TARGET_ESP32P4 && USB_MIDI_DEVICE_P4_OTG_PHY >= 0
 #include "hal/usb_serial_jtag_ll.h"
 #endif
 #include "esp_cpu.h"
@@ -187,23 +187,27 @@ int USB_MIDI_DEVICE_start(void)
     int ret = USB_MIDI_DEVICE_init();
     if (ret != 0) return ret;
 
-#if CONFIG_IDF_TARGET_ESP32P4 && USB_MIDI_DEVICE_P4_PHY_SWAP
+#if CONFIG_IDF_TARGET_ESP32P4 && USB_MIDI_DEVICE_P4_OTG_PHY >= 0
     /*
-     * ESP32-P4 has two internal FSLS PHYs behind a mux (LP_SYS.usb_ctrl):
-     *   default: USJ → PHY 0, USB OTG1.1 → PHY 1
-     * On boards like the Tab5 the USB-C connector is wired to PHY 0's pads
-     * (that is why USJ flashing/monitor works there). Swap the mux so
-     * OTG1.1 gets PHY 0 and USJ is parked on the unrouted PHY 1.
-     * Set USB_MIDI_DEVICE_P4_PHY_SWAP=0 on a board wired the other way.
+     * ESP32-P4 has two internal FSLS PHYs behind a mux (LP_SYS.usb_ctrl).
+     * Its default comes from the USB_PHY_SEL eFuse:
+     *   0 (unburnt): USJ → PHY 0, USB OTG1.1 → PHY 1
+     *   1 (burnt):   USJ → PHY 1, USB OTG1.1 → PHY 0
+     * The device connector is wired to one PHY's pads (USB_MIDI_DEVICE_
+     * P4_OTG_PHY): PHY 0 on the Tab5 (unburnt, so the mux is swapped),
+     * PHY 1 on the CoreP4X (burnt, so it is swapped back). USJ is parked on
+     * the other PHY.
      *
      * Neither ESP-IDF's usb_phy driver nor esp_tinyusb performs this
-     * routing, so we must do it ourselves. We use the USJ LL helper
-     * (arg = PHY index for USJ): 1 → USJ:PHY1 / USB_WRAP:PHY0.
+     * routing, so we must do it ourselves. We use the USJ LL helper, which
+     * takes the PHY index for USJ (and sets software control, overriding
+     * the eFuse): 1 → USJ:PHY1 / USB_WRAP:PHY0, 0 → USJ:PHY0 / USB_WRAP:PHY1.
      * (usb_wrap_ll_phy_select() has a fallthrough bug; avoid it.)
      *
-     * NOTE: After this point USB-Serial-JTAG is disconnected from USB-C.
+     * NOTE: After this point USB-Serial-JTAG is disconnected from the
+     * connector.
      */
-    usb_serial_jtag_ll_phy_select(1);
+    usb_serial_jtag_ll_phy_select(USB_MIDI_DEVICE_P4_OTG_PHY == 0 ? 1 : 0);
 #else
     /*
      * ESP32-S3 has a single internal FSLS PHY shared by USB-Serial/JTAG and

@@ -223,20 +223,37 @@
 #endif
 
 /*
- * ESP32-P4 only: swap the FSLS PHY mux so USB-OTG1.1 drives the pads that
- * USB-Serial/JTAG owns by default. Correct for boards whose device-role
- * connector is wired to PHY 0 (e.g. M5Stack Tab5). Set to 0 on a board
- * that routes OTG1.1 to its own pads.
+ * ESP32-P4 only: which of the two full-speed PHYs USB-OTG1.1 gets, i.e.
+ * which pads the device connector is wired to:
+ *   0  PHY 0 (GPIO 24/25) -- e.g. M5Stack Tab5
+ *   1  PHY 1 (GPIO 26/27) -- e.g. M5Stack CoreP4X
+ *  -1  leave the mux alone (the high-speed port, or a board where the
+ *      default already fits)
+ * USB-Serial/JTAG gets the other PHY, so it leaves the connector.
+ *
+ * The mux's default is set by the USB_PHY_SEL eFuse: USJ on PHY 0 and
+ * OTG1.1 on PHY 1 when it is 0, the other way round when it is burnt (the
+ * CoreP4X ships with it burnt). Software control overrides the eFuse, so
+ * the value here holds either way.
  *
  * The mux only feeds the two full-speed PHYs, so it is meaningless on the
- * high-speed port (which has its own UTMI PHY) and defaults off there --
- * performing it anyway would disconnect USB-Serial/JTAG for nothing.
+ * high-speed port (which has its own UTMI PHY) and defaults to -1 there --
+ * programming it anyway would disconnect USB-Serial/JTAG for nothing.
+ *
+ * USB_MIDI_DEVICE_P4_PHY_SWAP is the older name: 1 means 0 here (Tab5's
+ * swap), 0 means -1.
  */
-#ifndef USB_MIDI_DEVICE_P4_PHY_SWAP
-#  if USB_MIDI_DEVICE_HIGH_SPEED
-#    define USB_MIDI_DEVICE_P4_PHY_SWAP 0
+#ifndef USB_MIDI_DEVICE_P4_OTG_PHY
+#  if defined(USB_MIDI_DEVICE_P4_PHY_SWAP)
+#    if USB_MIDI_DEVICE_P4_PHY_SWAP
+#      define USB_MIDI_DEVICE_P4_OTG_PHY 0
+#    else
+#      define USB_MIDI_DEVICE_P4_OTG_PHY (-1)
+#    endif
+#  elif USB_MIDI_DEVICE_HIGH_SPEED
+#    define USB_MIDI_DEVICE_P4_OTG_PHY (-1)
 #  else
-#    define USB_MIDI_DEVICE_P4_PHY_SWAP 1
+#    define USB_MIDI_DEVICE_P4_OTG_PHY 0
 #  endif
 #endif
 
