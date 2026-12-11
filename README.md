@@ -201,12 +201,15 @@ void app_main(void)
   its connector to exactly one of them; nothing else reaches it. Pick with
   `USB_MIDI_DEVICE_HIGH_SPEED`:
   - `0` (default) — full-speed OTG1.1. `USB_MIDI_DEVICE_start()` also
-    swaps the FSLS PHY mux (`usb_serial_jtag_ll_phy_select(1)`) so OTG1.1
-    drives the pads USB-Serial/JTAG owns by default, which is how the
-    M5Stack Tab5 is wired. The HS OTG port (USB-A on the Tab5) is
+    sets the FSLS PHY mux so OTG1.1 drives the PHY the connector is wired
+    to (`USB_MIDI_DEVICE_P4_OTG_PHY`): PHY 0 by default, the pads
+    USB-Serial/JTAG owns on a chip with the USB_PHY_SEL eFuse unburnt,
+    which is how the M5Stack Tab5 is wired. The M5Stack CoreP4X ships
+    with the eFuse burnt and its device connector on PHY 1, so it sets
+    `USB_MIDI_DEVICE_P4_OTG_PHY=1`. The HS OTG port (USB-A on both) is
     untouched and can still run a USB host driver.
   - `1` — high-speed OTG2.0, which has its own UTMI PHY and needs no mux
-    programming (`USB_MIDI_DEVICE_P4_PHY_SWAP` therefore defaults to 0).
+    programming (`USB_MIDI_DEVICE_P4_OTG_PHY` therefore defaults to -1).
     Bulk endpoints become 512 bytes, as the USB spec requires at high
     speed, and the gem supplies the high-speed configuration descriptor
     and the device qualifier that a high-speed device must publish.
@@ -264,7 +267,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
 | `USB_MIDI_DEVICE_TASK_CORE` | 1 | Core for the TinyUSB and TX tasks |
 | `USB_MIDI_DEVICE_TUSB_TASK_*`, `_TX_TASK_*`, `_TX_QUEUE_DEPTH` | see header | Task stack / priority / queue depth |
 | `USB_MIDI_DEVICE_HIGH_SPEED` | 0 (1 if `CONFIG_USB_MIDI_DEVICE_HIGH_SPEED`) | Use the chip's high-speed port (ESP32-P4 OTG2.0) instead of the full-speed one |
-| `USB_MIDI_DEVICE_P4_PHY_SWAP` | 1, or 0 with `HIGH_SPEED` | ESP32-P4 only: swap the FSLS PHY mux to OTG1.1 |
+| `USB_MIDI_DEVICE_P4_OTG_PHY` | 0, or -1 with `HIGH_SPEED` | ESP32-P4 only: the FSLS PHY OTG1.1 gets (0 / 1), -1 = leave the mux alone. The older `USB_MIDI_DEVICE_P4_PHY_SWAP` = 1 / 0 still works (= 0 / -1) |
 
 ### Optional CDC interface
 
