@@ -153,6 +153,12 @@ typedef struct {
 
 void USB_MIDI_DEVICE_get_stats(usb_midi_device_stats_t *out);
 
+/* Its bit in the transport registry (picoruby-midi_transport), what
+ * picoruby-midi routes by (USB_MIDI_DEVICE#transport_id): whichever was free
+ * when it first initialized (no bit is reserved); 0 before that, and always
+ * on a port that does not register (RP2040). */
+uint16_t USB_MIDI_DEVICE_transport_bit(void);
+
 #ifdef __cplusplus
 }
 #endif

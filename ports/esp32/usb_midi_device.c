@@ -17,6 +17,7 @@
 
 #include "../../include/usb_midi_device_config.h"
 #include "../../include/usb_midi_device.h"
+#include "midi_transport.h"   /* picoruby-midi_transport */
 
 #if USB_MIDI_DEVICE_ENABLED
 
@@ -153,11 +154,51 @@ int USB_MIDI_DEVICE_set_cdc_rx_callback(usb_midi_device_cdc_rx_cb_t callback,
 }
 
 /*--------------------------------------------------------------------+
+ * The device as a transport (picoruby-midi_transport)
+ *
+ * A packet source whose clock is measured: whoever reads the transports
+ * (picoruby-midi's input task) reads what the host sends while something
+ * routes from it, and its external BPM. Registered on the first init; the
+ * bit is whichever was free (none is reserved) and stays.
+ *--------------------------------------------------------------------*/
+
+static uint16_t g_bit;
+
+static int t_send(void *ctx, uint8_t cable, uint8_t cin, uint8_t b1, uint8_t b2, uint8_t b3)
+{
+    (void)ctx;
+    return USB_MIDI_DEVICE_send_packet(cable, cin, b1, b2, b3);
+}
+static int t_read(void *ctx, uint8_t *buf, size_t maxlen) { (void)ctx; return USB_MIDI_DEVICE_read_packet(buf, maxlen); }
+static int t_avail(void *ctx) { (void)ctx; return USB_MIDI_DEVICE_bytes_available(); }
+static bool t_connected(void *ctx) { (void)ctx; return USB_MIDI_DEVICE_connected(); }
+
+static const midi_transport_ops_t s_ops = {
+    .send_packet     = t_send,
+    .read_bytes      = t_read,
+    .bytes_available = t_avail,
+    .is_connected    = t_connected,
+    .transport_id    = MIDI_TRANSPORT_ID_USB,
+};
+/* Const: in .rodata, off the internal-DRAM .bss */
+static const midi_transport_t s_transport = { &s_ops, NULL };
+
+uint16_t USB_MIDI_DEVICE_transport_bit(void)
+{
+    return g_bit;
+}
+
+/*--------------------------------------------------------------------+
  * Init / Start
  *--------------------------------------------------------------------*/
 
 int USB_MIDI_DEVICE_init(void)
 {
+    if (g_bit == 0) {
+        g_bit = MIDI_transport_register_with(&s_transport,
+                                             MIDI_TRANSPORT_F_PACKET_SOURCE | MIDI_TRANSPORT_F_TRACK_CLOCK);
+        if (g_bit == 0) ESP_LOGW(TAG, "MIDI transport registry full: the USB-MIDI device is no transport");
+    }
     if (g_tx_queue == NULL) {
         g_tx_queue = xQueueCreate(USB_MIDI_DEVICE_TX_QUEUE_DEPTH, 4 /* bytes/packet */);
         if (g_tx_queue == NULL) {
@@ -534,5 +575,6 @@ void USB_MIDI_DEVICE_get_stats(usb_midi_device_stats_t *out)
 }
 int  USB_MIDI_DEVICE_set_cdc_rx_callback(usb_midi_device_cdc_rx_cb_t cb,
                                           void *arg)                     { return -1; }
+uint16_t USB_MIDI_DEVICE_transport_bit(void)                             { return 0; }
 
 #endif /* USB_MIDI_DEVICE_ENABLED */
