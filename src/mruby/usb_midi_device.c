@@ -10,6 +10,13 @@
 #include "../../include/usb_midi_device.h"
 
 /* USB_MIDI_DEVICE._init */
+/* USB_MIDI_DEVICE#_transport_bit -> its bit in the transport registry */
+static mrb_value
+mrb_usb_midi_device_transport_bit(mrb_state *mrb, mrb_value self)
+{
+    return mrb_fixnum_value(USB_MIDI_DEVICE_transport_bit());
+}
+
 static mrb_value
 mrb_usb_midi_device_init(mrb_state *mrb, mrb_value self)
 {
@@ -149,6 +156,7 @@ mrb_picoruby_usb_midi_device_gem_init(mrb_state *mrb)
     struct RClass *cls = mrb_define_class_id(mrb, MRB_SYM(USB_MIDI_DEVICE), mrb->object_class);
 
     mrb_define_method_id(mrb, cls, MRB_SYM(_init),            mrb_usb_midi_device_init,            MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, cls, MRB_SYM(_transport_bit),   mrb_usb_midi_device_transport_bit,   MRB_ARGS_NONE());
     mrb_define_method_id(mrb, cls, MRB_SYM(_connected),       mrb_usb_midi_device_connected,       MRB_ARGS_NONE());
     mrb_define_method_id(mrb, cls, MRB_SYM(_send_packet),     mrb_usb_midi_device_send_packet,     MRB_ARGS_REQ(5));
     mrb_define_method_id(mrb, cls, MRB_SYM(_bytes_available), mrb_usb_midi_device_bytes_available, MRB_ARGS_NONE());

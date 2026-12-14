@@ -14,11 +14,11 @@ class USB_MIDI_DEVICE
     _init
   end
 
-  # Identifier for picoruby-midi transport-mask dispatch.
-  # Must be a distinct BIT: USB host = 0x01, SAM2695 = 0x02,
-  # USB device = 0x04 (matches MIDI_TRANSPORT_USB_DEVICE in midi.h).
+  # Its bit in the transport registry (picoruby-midi_transport), what
+  # picoruby-midi routes by: whichever was free when the device first
+  # initialized (no bit is reserved); 0 before, and on the RP2040 port
   def transport_id
-    4
+    _transport_bit
   end
 
   # Returns true when host PC has enumerated this device.

@@ -296,3 +296,7 @@ int  USB_MIDI_DEVICE_set_cdc_rx_callback(usb_midi_device_cdc_rx_cb_t cb,
                                           void *arg)                     { return -1; }
 
 #endif /* USB_MIDI_DEVICE_ENABLED */
+
+/* This port does not register in picoruby-midi_transport's registry
+ * (picoruby-midi is not used on the RP2040 / RP2350; picoruby-midibase is) */
+uint16_t USB_MIDI_DEVICE_transport_bit(void) { return 0; }

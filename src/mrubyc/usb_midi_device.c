@@ -79,6 +79,13 @@ c_usb_midi_device_read_available(mrbc_vm *vm, mrbc_value v[], int argc)
     SET_RETURN(str);
 }
 
+/* USB_MIDI_DEVICE#_transport_bit -> its bit in the transport registry */
+static void
+c_usb_midi_device_transport_bit(mrbc_vm *vm, mrbc_value v[], int argc)
+{
+    SET_INT_RETURN(USB_MIDI_DEVICE_transport_bit());
+}
+
 void
 mrbc_usb_midi_device_init(mrbc_vm *vm)
 {
@@ -94,6 +101,7 @@ mrbc_usb_midi_device_init(mrbc_vm *vm)
 
     /* Methods */
     mrbc_define_method(vm, class_USB_MIDI_DEVICE, "_init",             c_usb_midi_device_init);
+    mrbc_define_method(vm, class_USB_MIDI_DEVICE, "_transport_bit",    c_usb_midi_device_transport_bit);
     mrbc_define_method(vm, class_USB_MIDI_DEVICE, "_connected",        c_usb_midi_device_connected);
     mrbc_define_method(vm, class_USB_MIDI_DEVICE, "_send_packet",      c_usb_midi_device_send_packet);
     mrbc_define_method(vm, class_USB_MIDI_DEVICE, "_bytes_available",  c_usb_midi_device_bytes_available);
