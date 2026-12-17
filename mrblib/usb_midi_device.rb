@@ -1,6 +1,7 @@
 # USB-MIDI Device transport layer
 #
-# Provides low-level USB MIDI communication when ESP32 acts as a USB MIDI device.
+# Provides low-level USB MIDI communication when the board acts as a USB MIDI
+# device (ESP32-S3 / -P4, RP2040 / RP2350).
 # Use picoruby-midi for high-level MIDI operations, or make this a
 # picoruby-midibase transport (mrblib_midibase/, see the README).
 #
@@ -16,7 +17,7 @@ class USB_MIDI_DEVICE
 
   # Its bit in the transport registry (picoruby-midi_transport), what
   # picoruby-midi routes by: whichever was free when the device first
-  # initialized (no bit is reserved); 0 before, and on the RP2040 port
+  # initialized (no bit is reserved); 0 before
   def transport_id
     _transport_bit
   end

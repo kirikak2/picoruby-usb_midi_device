@@ -54,7 +54,7 @@
  * the identity configured in this file.
  *
  * 0: the host application's. It has descriptors of its own and puts a MIDI
- * interface among them (R2P2's composite device, for one); the gem's are
+ * interface among them (harucom-os's composite device, for one); the gem's are
  * not built, and the USB identity and endpoint settings below go unused.
  *
  * The ESP32 port installs esp_tinyusb itself and always uses its own.
