@@ -9,7 +9,8 @@
  *     default): the device is the MIDI interface (plus CDC if configured),
  *     with the identity in usb_midi_device_config.h; or
  *   - the application's (USB_MIDI_DEVICE_OWN_DESCRIPTORS=0): it puts a MIDI
- *     interface among its own (harucom-os: next to its CDC serial console).
+ *     interface among its own (on an RP2350 board: next to its CDC serial
+ *     console).
  *
  * Either way this file is the same. TinyUSB has no locking (OPT_OS_NONE),
  * so every TinyUSB call of this port runs inside tud_task(): in

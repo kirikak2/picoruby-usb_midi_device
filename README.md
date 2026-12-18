@@ -348,9 +348,9 @@ The descriptors, as on ESP32, are the gem's by default
 identity in `usb_midi_device_config.h`; it defines TinyUSB's
 `tud_descriptor_*_cb()`). An application that has descriptors of its own
 and puts a MIDI interface among them builds with
-`USB_MIDI_DEVICE_OWN_DESCRIPTORS=0`, and the gem's are not built.
-harucom-os does that: its CDC serial console and a MIDI interface
-(`TUD_MIDI_DESCRIPTOR`) make one composite device.
+`USB_MIDI_DEVICE_OWN_DESCRIPTORS=0`, and the gem's are not built. An
+RP2350 board with a CDC serial console does that: the console and a MIDI
+interface (`TUD_MIDI_DESCRIPTOR`) make one composite device.
 
 ```c
 #include "usb_midi_device.h"
@@ -379,9 +379,9 @@ USB_MIDI_DEVICE_service();   /* report the host configuring it / leaving */
   the USB interrupt (picoruby-midi's `MIDI_tick()`: its clock, scheduled
   note offs, routing): the rings disable interrupts around each push and
   pop, and the deferral masks the USB interrupt. `tud_task()` may itself
-  run in such a handler (harucom-os runs it every millisecond), which keeps
-  MIDI forwarded to the computer on time. Do not send from inside
-  `tud_task()`.
+  run in such a handler (an RP2350 board can run it every millisecond),
+  which keeps MIDI forwarded to the computer on time. Do not send from
+  inside `tud_task()`.
 - `USB_MIDI_DEVICE_start()` does nothing (TinyUSB is the application's),
   and there is no CDC hook: any CDC interface is the application's.
 

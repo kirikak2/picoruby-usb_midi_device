@@ -12,7 +12,7 @@
  * pico-sdk's TinyUSB asks for descriptors through the tud_descriptor_*_cb()
  * callbacks, so they are defined here (on ESP32 the tables go to
  * tinyusb_driver_install() instead). An application that has descriptors of
- * its own (harucom-os, which adds a MIDI interface next to its CDC) builds
+ * its own (an RP2350 board adding a MIDI interface next to its CDC) builds
  * with USB_MIDI_DEVICE_OWN_DESCRIPTORS=0, and this file is empty; defining
  * the callbacks twice would not link.
  */
