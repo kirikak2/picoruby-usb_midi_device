@@ -52,8 +52,9 @@ end
 
 - `USB_MIDI_DEVICE.instance` - Singleton handle. Lazily initializes the
   USB device stack on first call.
-- `transport_id` - Returns 4 (`MIDI_TRANSPORT_USB_DEVICE`, a distinct
-  bit from USB host `0x01` and SAM2695 `0x02`).
+- `transport_id` - Its bit in picoruby-midi_transport's registry, what
+  picoruby-midi routes by: whichever was free when the device first
+  initialized (no bit is reserved); 0 before.
 - `connected?` - `true` once the host PC has enumerated this device.
 - `send_packet(cable, cin, midi1, midi2, midi3)` - Send one USB-MIDI
   4-byte packet (device → host).
@@ -61,6 +62,10 @@ end
   device).
 - `read_available` - Binary String of buffered 4-byte USB-MIDI packets,
   or nil if none.
+- `_stats` - `[mounted, rx_packets, tx_ok, tx_fail, tx_drop, tx_waiting]`
+  (`USB_MIDI_DEVICE_get_stats()`): packets from the host, packets to the
+  host TinyUSB took, could not take, and dropped (not configured / queue
+  full), and packets waiting to go. mruby only.
 
 ### C API
 
@@ -330,40 +335,60 @@ buffer: use one or the other. The C side (`_read_byte`, `_write_message`,
 mruby only) turns USB-MIDI packets into the byte stream MIDIBASE parses and
 packs an encoded message back into packets.
 
-## RP2040 / RP2350 (R2P2)
+## RP2040 / RP2350
 
-`ports/rp2040/usb_midi_device.c` does not run the USB stack:
-picoruby-machine initialises TinyUSB at boot and is the single caller of
-`tud_task()` (its USB pump); the application's `tusb_config.h` turns
-`CFG_TUD_MIDI` on. Define `USB_MIDI_DEVICE_ENABLED=1` (without it the port
-is the stubs).
+`ports/rp2040/usb_midi_device.c` does not run the USB stack: the
+application initialises TinyUSB and is the single caller of `tud_task()`,
+and its `tusb_config.h` turns `CFG_TUD_MIDI` on. Define
+`USB_MIDI_DEVICE_ENABLED=1` (without it the port is the stubs), and add
+picoruby-midi_transport's `include/` to the include path.
 
 The descriptors, as on ESP32, are the gem's by default
 (`ports/rp2040/usb_descriptors.c`: MIDI, optionally with CDC, with the
 identity in `usb_midi_device_config.h`; it defines TinyUSB's
 `tud_descriptor_*_cb()`). An application that has descriptors of its own
 and puts a MIDI interface among them builds with
-`USB_MIDI_DEVICE_OWN_DESCRIPTORS=0`, and the gem's are not built. R2P2 does
-that: its `R2P2_USB_MIDI` option adds the interface to its composite device
-(CDC x3, HID x3) and defines both settings.
+`USB_MIDI_DEVICE_OWN_DESCRIPTORS=0`, and the gem's are not built. An
+RP2350 board with a CDC serial console does that: the console and a MIDI
+interface (`TUD_MIDI_DESCRIPTOR`) make one composite device.
 
-Only the USB pump may call TinyUSB, so the port does all of it inside
-`tud_task()`: in `tud_midi_rx_cb()`, and in a function the VM queues there
-with TinyUSB's `usbd_defer_func()`. A ring each way:
+```c
+#include "usb_midi_device.h"
+#include "usb_midi_device_rp2040.h"
 
-    TX: VM -> ring -> (deferred) tud_midi_packet_write()
-    RX: tud_midi_rx_cb() -> tud_midi_packet_read() -> ring -> read_available / getevent
+USB_MIDI_DEVICE_init();      /* at boot: register the transport */
+tud_init(...);
 
-Call it from thread context only (not from an IRQ).
+/* In thread context, as often as the USB stack is served */
+USB_MIDI_DEVICE_service();   /* report the host configuring it / leaving */
+```
 
-`USB_MIDI_DEVICE_start()` does nothing (TinyUSB is up from boot), and there
-is no CDC hook: a CDC interface, the gem's or the application's, is
-picoruby-machine's console.
+- The device is a transport in picoruby-midi_transport's registry, as on
+  ESP32 (a packet source whose clock is measured), so picoruby-midi routes
+  to and from it. `USB_MIDI_DEVICE_service()` reports the host configuring
+  the MIDI interface or going away, so routes made before a computer is
+  plugged in start once it is.
+- The port does all its TinyUSB calls inside `tud_task()`: in
+  `tud_midi_rx_cb()`, and in a function queued there with TinyUSB's
+  `usbd_defer_func()`. A ring each way:
+
+      TX: send_packet -> ring -> (deferred) tud_midi_packet_write()
+      RX: tud_midi_rx_cb() -> tud_midi_packet_read() -> ring -> read_available
+
+- Sending may come from thread context or from an interrupt handler below
+  the USB interrupt (picoruby-midi's `MIDI_tick()`: its clock, scheduled
+  note offs, routing): the rings disable interrupts around each push and
+  pop, and the deferral masks the USB interrupt. `tud_task()` may itself
+  run in such a handler (an RP2350 board can run it every millisecond),
+  which keeps MIDI forwarded to the computer on time. Do not send from
+  inside `tud_task()`.
+- `USB_MIDI_DEVICE_start()` does nothing (TinyUSB is the application's),
+  and there is no CDC hook: any CDC interface is the application's.
 
 ## Notes
 
 - Ports: ESP32 (ESP32-P4 / M5Stack Tab5, ESP32-S3 via TinyUSB) and
-  RP2040 / RP2350 under R2P2 (above).
+  RP2040 / RP2350 (above).
 - Singleton: only one USB MIDI device instance exists per build.
 - Hot-plug aware — `connected?` reflects the host enumeration state.
 

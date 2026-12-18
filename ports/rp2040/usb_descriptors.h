@@ -5,8 +5,8 @@
  * then enumerates with these, and usb_descriptors.c hands them to TinyUSB
  * from its tud_descriptor_*_cb() callbacks. Their content is driven
  * entirely by include/usb_midi_device_config.h. An application with
- * descriptors of its own (R2P2) builds with USB_MIDI_DEVICE_OWN_DESCRIPTORS=0
- * and none of this exists.
+ * descriptors of its own (an RP2350 board with a CDC console) builds with
+ * USB_MIDI_DEVICE_OWN_DESCRIPTORS=0, and none of this exists.
  */
 
 #ifndef PICORUBY_USB_MIDI_DEVICE_DESCRIPTORS_H_

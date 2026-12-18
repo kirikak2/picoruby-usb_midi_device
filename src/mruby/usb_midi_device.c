@@ -6,6 +6,7 @@
 #include <mruby/presym.h>
 #include <mruby/class.h>
 #include <mruby/string.h>
+#include <mruby/array.h>
 
 #include "../../include/usb_midi_device.h"
 
@@ -15,6 +16,25 @@ static mrb_value
 mrb_usb_midi_device_transport_bit(mrb_state *mrb, mrb_value self)
 {
     return mrb_fixnum_value(USB_MIDI_DEVICE_transport_bit());
+}
+
+/* USB_MIDI_DEVICE#_stats -> [mounted, rx_packets, tx_ok, tx_fail, tx_drop,
+ * tx_waiting]: MIDI packets from the host, packets to the host TinyUSB
+ * took, could not take, and dropped (not configured / queue full), and
+ * packets waiting to go (USB_MIDI_DEVICE_get_stats) */
+static mrb_value
+mrb_usb_midi_device_stats(mrb_state *mrb, mrb_value self)
+{
+    usb_midi_device_stats_t st;
+    USB_MIDI_DEVICE_get_stats(&st);
+    mrb_value ary = mrb_ary_new_capa(mrb, 6);
+    mrb_ary_push(mrb, ary, mrb_bool_value(st.mounted));
+    mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)st.midi_rx_pkts));
+    mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)st.midi_tx_ok));
+    mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)st.midi_tx_fail));
+    mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)st.midi_tx_drop));
+    mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)st.tx_queue_waiting));
+    return ary;
 }
 
 static mrb_value
@@ -157,6 +177,7 @@ mrb_picoruby_usb_midi_device_gem_init(mrb_state *mrb)
 
     mrb_define_method_id(mrb, cls, MRB_SYM(_init),            mrb_usb_midi_device_init,            MRB_ARGS_NONE());
     mrb_define_method_id(mrb, cls, MRB_SYM(_transport_bit),   mrb_usb_midi_device_transport_bit,   MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, cls, MRB_SYM(_stats),           mrb_usb_midi_device_stats,           MRB_ARGS_NONE());
     mrb_define_method_id(mrb, cls, MRB_SYM(_connected),       mrb_usb_midi_device_connected,       MRB_ARGS_NONE());
     mrb_define_method_id(mrb, cls, MRB_SYM(_send_packet),     mrb_usb_midi_device_send_packet,     MRB_ARGS_REQ(5));
     mrb_define_method_id(mrb, cls, MRB_SYM(_bytes_available), mrb_usb_midi_device_bytes_available, MRB_ARGS_NONE());
