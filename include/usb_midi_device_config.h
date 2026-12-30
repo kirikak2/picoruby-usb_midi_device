@@ -220,7 +220,15 @@
 #  define USB_MIDI_DEVICE_TX_TASK_PRIORITY 4
 #endif
 #ifndef USB_MIDI_DEVICE_TX_QUEUE_DEPTH
-#  define USB_MIDI_DEVICE_TX_QUEUE_DEPTH 64
+#  define USB_MIDI_DEVICE_TX_QUEUE_DEPTH 128
+#endif
+/* TinyUSB's MIDI FIFO full: the TX task tries again every POLL us, for up
+ * to WAIT us, before it drops the packet */
+#ifndef USB_MIDI_DEVICE_TX_FULL_POLL_US
+#  define USB_MIDI_DEVICE_TX_FULL_POLL_US 100
+#endif
+#ifndef USB_MIDI_DEVICE_TX_FULL_WAIT_US
+#  define USB_MIDI_DEVICE_TX_FULL_WAIT_US 20000
 #endif
 
 /*
