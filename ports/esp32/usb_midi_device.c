@@ -26,6 +26,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_heap_caps.h"
 #if CONFIG_IDF_TARGET_ESP32P4 && USB_MIDI_DEVICE_P4_OTG_PHY >= 0
 #include "hal/usb_serial_jtag_ll.h"
@@ -94,14 +95,27 @@ static void usb_midi_tx_task(void *arg)
     (void)arg;
     uint8_t packet[4];
     for (;;) {
-        if (xQueueReceive(g_tx_queue, packet, portMAX_DELAY) == pdTRUE) {
-            if (!tud_ready()) {
-                s_midi_tx_drop++;
-            } else if (tud_midi_packet_write(packet)) {
-                s_midi_tx_ok++;
-            } else {
-                s_midi_tx_fail++;
-            }
+        if (xQueueReceive(g_tx_queue, packet, portMAX_DELAY) != pdTRUE) continue;
+        if (!tud_ready()) {
+            s_midi_tx_drop++;
+            continue;
+        }
+        /* TinyUSB's MIDI FIFO holds 16 packets (CFG_TUD_MIDI_TX_BUFSIZE,
+         * fixed by esp_tinyusb). A beat with more than that used to lose
+         * the rest; the host takes one bulk packet a frame, so room comes
+         * back within a millisecond or so: wait for it a little at a time
+         * (tud_task, above this task, drains it meanwhile). */
+        uint32_t waited = 0;
+        bool ok;
+        while (!(ok = tud_midi_packet_write(packet))
+               && waited < USB_MIDI_DEVICE_TX_FULL_WAIT_US && tud_ready()) {
+            esp_rom_delay_us(USB_MIDI_DEVICE_TX_FULL_POLL_US);
+            waited += USB_MIDI_DEVICE_TX_FULL_POLL_US;
+        }
+        if (ok) {
+            s_midi_tx_ok++;
+        } else {
+            s_midi_tx_fail++;
         }
     }
 }
@@ -410,9 +424,11 @@ int USB_MIDI_DEVICE_send_packet(uint8_t cable, uint8_t cin,
     /* Hand the packet to the Core-1 TX task instead of writing it here: the
      * caller may be on Core 0 (esp_timer note-scheduler / clock), and
      * tud_midi_packet_write() must not run in parallel with tud_task (Core 1).
-     * Short bounded wait so a momentary full queue applies backpressure
-     * rather than dropping notes; give up (drop) if it stays full. */
-    if (xQueueSend(g_tx_queue, packet, pdMS_TO_TICKS(5)) != pdTRUE) {
+     * Never wait here: the clock and the note scheduler send from the
+     * esp_timer task, where a wait would hold up every timer. (The wait it
+     * had, "5 ms", was 0 ticks at 100 Hz anyway.) The queue is deep enough
+     * for a beat; past that the packet is dropped and counted. */
+    if (xQueueSend(g_tx_queue, packet, 0) != pdTRUE) {
         s_midi_tx_drop++;
         return -1;
     }
